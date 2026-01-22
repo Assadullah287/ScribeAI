@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeAI | Professional Email Intelligence</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+  <div class="mesh-bg"></div>
+
+  <!-- Toast -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true">
+    <div class="toast-card" id="toastCard">
+      <i class="bi bi-check2-circle"></i>
+      <span id="toastText">Copied to clipboard</span>
+    </div>
+  </div>
+
+  <div class="container py-4 py-md-5">
+    <header class="d-flex justify-content-between align-items-center mb-5 responsive-header">
+      <div class="brand-wrapper">
+        <div class="brand-logo"><i class="bi bi-pentagon-fill"></i></div>
+        <h2 class="brand-name">Scribe<span>AI</span></h2>
+      </div>
+
+      <div class="status-pill d-none d-sm-flex">
+        <span class="dot"></span> Systems Active
+      </div>
+    </header>
+
+    <div class="row g-4">
+      <!-- LEFT -->
+      <div class="col-lg-6">
+        <div class="prime-card card-animate">
+          <div class="card-header-custom">
+            <div>
+              <h5>Compose</h5>
+              <p>Drop your rough thoughts or prompts below</p>
+            </div>
+            <button type="button" id="clearBtn" class="action-link" title="Clear Canvas">
+              Reset
+            </button>
+          </div>
+
+          <form method="POST" id="emailForm">
+            <textarea class="main-editor" name="email_text" id="email_text"
+              placeholder="Try:
+• write me an email to my manager for sick leave today
+• please rewrite: sir i need leave tomorrow because not feeling well">{{ user_text|default("") }}</textarea>
+
+            <div class="options-bar">
+              <div class="option-item">
+                <label>Voice Tone</label>
+                <select class="minimal-select" name="tone" id="tone">
+                  {% for t in ["Professional","Friendly","Apologetic","Short & direct","Formal"] %}
+                    <option value="{{ t }}" {% if tone==t %}selected{% endif %}>{{ t }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="option-item flex-grow-1">
+                <label>Enhancements</label>
+                <div class="toggle-group">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="include_subject" id="include_subject" {% if include_subject %}checked{% endif %}>
+                    <label class="form-check-label" for="include_subject">Subject</label>
+                  </div>
+
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="add_bullets" id="add_bullets" {% if add_bullets %}checked{% endif %}>
+                    <label class="form-check-label" for="add_bullets">Bullets</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn-execute mt-3" type="submit" id="submitBtn">
+              <span class="btn-text">
+                <span class="sparkle" aria-hidden="true"></span>
+                Generate Draft
+              </span>
+
+              <span class="btn-loading d-none">
+                <span class="spinner"></span>
+                Generating…
+              </span>
+
+              <i class="bi bi-arrow-right-short btn-icon"></i>
+            </button>
+
+            <div class="mini-hints mt-3">
+              <div class="hint-chip"><i class="bi bi-magic"></i> Use “write me an email…” for new email</div>
+              <div class="hint-chip"><i class="bi bi-pencil-square"></i> Paste rough text to rewrite</div>
+              <div class="hint-chip"><i class="bi bi-shield-check"></i> Uses placeholders for privacy</div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="col-lg-6">
+        <div class="prime-card result-variant card-animate">
+          <div class="card-header-custom">
+            <div>
+              <h5>Refined Output</h5>
+              <p>Ready for review and export</p>
+            </div>
+
+            <div class="actions-right">
+              <button class="btn-copy-alt" type="button" id="copyBtn" {% if not output %}disabled{% endif %}>
+                <i class="bi bi-content-copy"></i> Copy Text
+              </button>
+            </div>
+          </div>
+
+          <div class="viewer-window">
+            {% if output %}
+              <pre id="outputBox" class="rendered-content">{{ output }}</pre>
+            {% else %}
+              <div class="empty-state">
+                <div class="pulse-ring"></div>
+                <i class="bi bi-stars"></i>
+                <p>Waiting for your input...</p>
+                <span class="sub">Your generated email will appear here.</span>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="importance-footer">
+            <p><i class="bi bi-info-circle-fill"></i>
+              <strong>Pro Tip:</strong> For faster approvals, keep the ask + date in the first two lines.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot mt-4">
+      <span>© {{ year }} ScribeAI • Flask + AI</span>
+      <span class="sep">•</span>
+      <span class="muted">Built for daily-life communication</span>
+    </footer>
+  </div>
+
+  <script>
+    // ---------- Helpers ----------
+    function showToast(message) {
+      const wrap = document.getElementById("toastWrap");
+      const text = document.getElementById("toastText");
+      const card = document.getElementById("toastCard");
+
+      text.textContent = message;
+      wrap.classList.add("show");
+      card.classList.remove("shake");
+      // force reflow for shake
+      void card.offsetWidth;
+      card.classList.add("shake");
+
+      setTimeout(() => wrap.classList.remove("show"), 1600);
+    }
+
+    // ---------- Loading animation on submit ----------
+    const form = document.getElementById("emailForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const btnText = submitBtn?.querySelector(".btn-text");
+    const btnLoading = submitBtn?.querySelector(".btn-loading");
+
+    form?.addEventListener("submit", () => {
+      btnText?.classList.add("d-none");
+      btnLoading?.classList.remove("d-none");
+      submitBtn.disabled = true;
+    });
+
+    // ---------- Reset button ----------
+    document.getElementById("clearBtn")?.addEventListener("click", () => {
+      const textarea = document.getElementById("email_text");
+      if (textarea) textarea.value = "";
+
+      // Navigate to clear server output as well
+      window.location.href = "/";
+    });
+
+    // ---------- Copy output ----------
+    document.getElementById("copyBtn")?.addEventListener("click", async () => {
+      const outputEl = document.getElementById("outputBox");
+      if (!outputEl) {
+        showToast("Nothing to copy yet");
+        return;
+      }
+
+      const text = outputEl.innerText.trim();
+      if (!text) {
+        showToast("Nothing to copy yet");
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        const btn = document.getElementById("copyBtn");
+        btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+        btn.classList.add("success");
+
+        showToast("Copied to clipboard");
+
+        setTimeout(() => {
+          btn.innerHTML = '<i class="bi bi-content-copy"></i> Copy Text';
+          btn.classList.remove("success");
+        }, 1200);
+
+      } catch (e) {
+        showToast("Copy failed — please copy manually");
+      }
+    });
+
+    // ---------- Subtle page entrance ----------
+    window.addEventListener("load", () => {
+      document.querySelectorAll(".card-animate").forEach((el, i) => {
+        setTimeout(() => el.classList.add("in"), 80 + i * 110);
+      });
+    });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
